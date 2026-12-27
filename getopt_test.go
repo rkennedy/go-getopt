@@ -105,6 +105,43 @@ var _ = Describe("Getopt", func() {
 		),
 	)
 
+	Context("GetoptLongOnly", func() {
+		longopts := []Option{
+			{Name: "verbose", Val: 'v'},
+			{Name: "version", Val: 'V'},
+			{Name: "output", HasArg: RequiredArgument, Val: 'o'},
+		}
+
+		DescribeTable("reports errors on the last argument",
+			func(arg string, want error) {
+				g := NewLong([]string{"program", arg}, "ab", longopts)
+				opt, err := g.GetoptLongOnly()
+				Expect(opt).To(BeNil())
+				Expect(err).To(BeAssignableToTypeOf(want))
+				Expect(g.GetoptLongOnly()).To(BeNil())
+			},
+			Entry("unknown option", "-unknown", UnrecognizedOptionError{}),
+			Entry("ambiguous abbreviation", "-ver", AmbiguousOptionError{}),
+			Entry("missing argument", "-output", ArgumentRequiredError{}),
+			Entry("unwanted argument", "-verbose=yes", ArgumentNotAllowedError{}),
+		)
+
+		It("reports the error before scanning the next option", func() {
+			g := NewLong([]string{"program", "-verbsoe", "-a", "file"}, "ab", longopts)
+			Expect(g.GetoptLongOnly()).Error().To(MatchError("unrecognized option '-verbsoe'"))
+			Expect(g.GetoptLongOnly()).To(Equal(&Opt{C: 'a', LongInd: -1}))
+			Expect(g.GetoptLongOnly()).To(BeNil())
+			Expect(g.Args[g.Optind():]).To(HaveExactElements("file"))
+		})
+
+		It("falls back to grouped short options when no long option matches", func() {
+			g := NewLong([]string{"program", "-ab"}, "ab", longopts)
+			Expect(g.GetoptLongOnly()).To(Equal(&Opt{C: 'a', LongInd: -1}))
+			Expect(g.GetoptLongOnly()).To(Equal(&Opt{C: 'b', LongInd: -1}))
+			Expect(g.GetoptLongOnly()).To(BeNil())
+		})
+	})
+
 	It("detects ambiguous arguments", func() {
 		longopts := []Option{
 			{Name: "one", HasArg: OptionalArgument, Val: '1'},
