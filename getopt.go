@@ -261,9 +261,8 @@ func (g *Getopt) exchange() {
 // Process the argument starting with nextChar as a long option. optind should *not* have been advanced over this
 // argument.
 //
-// If the value returned is nil, it was not actually a long option, the state is unchanged, and the argument should be
-// processed as a set of short options (this can only happen when longOnly is true). Otherwise, the option (and its
-// argument, if any) have been consumed and the return value is the value to return from getoptInternal.
+// A (nil, nil) result leaves the argument unconsumed for parsing as short options (only when longOnly is true).
+// Otherwise, the option and any argument have been consumed and getoptInternal should return the result as is.
 func (g *Getopt) processLongOption(longOnly bool, prefix string) (*Opt, error) {
 	namelen := slices.Index(g.nextChar, '=')
 	if namelen == -1 {
@@ -465,7 +464,7 @@ func (g *Getopt) getoptInternal(longOnly bool) (*Opt, error) {
 			if longOnly && (len(g.Args[g.optind]) > 2 || !g.shortOptions.HasOpt([]rune(g.Args[g.optind])[1])) { //revive:disable-line:add-constant,line-length-limit
 				g.nextChar = []rune(g.Args[g.optind])[1:]
 				opt, err := g.processLongOption(longOnly, dash)
-				if opt != nil {
+				if opt != nil || err != nil {
 					return opt, err
 				}
 			}
